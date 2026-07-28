@@ -1,12 +1,15 @@
-import os, json, pickle, argparse
+import os, sys, json, pickle, argparse
 import shap
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 import xgboost as xgb
 from catboost import CatBoostClassifier
-from data_prep import load_iteration
 
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+# data_prep now lives in data/; run relative paths (Data_Manuscript/...) from project root
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(_ROOT, 'data'))
+os.chdir(_ROOT)
+from data_prep import load_iteration
 
 def _build_LR(ho):
     solver = ['newton-cg', 'lbfgs', 'liblinear'][ho['solver']]

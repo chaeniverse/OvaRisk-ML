@@ -35,10 +35,11 @@ from sklearn.metrics import (accuracy_score, roc_auc_score, average_precision_sc
                              roc_curve, auc)
 from imblearn.metrics import geometric_mean_score
 
-# add the project root to path so the Dataset module can be imported
+# add project root and data/ to path so Dataset (moved into data/) can be imported
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _ROOT not in sys.path:
-    sys.path.insert(0, _ROOT)
+for _p in (_ROOT, os.path.join(_ROOT, 'data')):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 from Dataset import load_dataset  # noqa: E402
 
 MODELS = ['LR', 'RF', 'XGB', 'Catboost', 'MLP']
@@ -184,17 +185,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--group', default='hr', choices=['all', 'hr', 'nonhr'],
                         help="data group (argument to Dataset.load_dataset)")
+    parser.add_argument('--model', default=None, choices=MODELS,
+                        help="evaluate a single model (shortcut for --models)")
+    parser.add_argument('--models', nargs='+', default=MODELS,
+                        help="list of models to evaluate (used when --model is omitted)")
     parser.add_argument('--pkl-root', default=None,
                         help="pkl root folder. Default results/{group}/model_pkl")
-    parser.add_argument('--out-dir', default=None,
-                        help="output folder. Default results/{group}")
-    parser.add_argument('--models', nargs='+', default=MODELS,
-                        help="list of models to evaluate")
+    parser.add_argument('--save_dir', '--out-dir', dest='save_dir', default=None,
+                        help="output folder for results. Default results/{group}")
     parser.add_argument('--n', type=int, default=30, help="number of splits")
     args = parser.parse_args()
 
+    models = [args.model] if args.model else args.models
     pkl_root = args.pkl_root or f'results/{args.group}/model_pkl'
-    out_dir = args.out_dir or f'results/{args.group}'
+    out_dir = args.save_dir or f'results/{args.group}'
     metrics_dir = os.path.join(out_dir, 'metrics')
     os.makedirs(metrics_dir, exist_ok=True)
 
@@ -203,7 +207,7 @@ def main():
     summary_rows = {}
     roc_by_model = {}
 
-    for name in args.models:
+    for name in models:
         print(f'=== {name} ===')
         models = load_models(name, pkl_root, n=args.n)
 

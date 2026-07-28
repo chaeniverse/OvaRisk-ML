@@ -24,8 +24,10 @@ Example
 """
 
 import os
+import sys
 import json
 import pickle
+import argparse
 from functools import partial
 
 import numpy as np
@@ -33,13 +35,21 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import accuracy_score, roc_auc_score
 from hyperopt import fmin, tpe, Trials, STATUS_OK
 
-try:
-    from src.model import REGISTRY
-except Exception:  # in case src is not recognized as a package
-    from model import REGISTRY
+# make sibling modules importable whether run as `python src/train.py` or imported.
+# project root holds search_spaces.py; data/ holds Dataset.py; src/ holds model.py.
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_SRC = os.path.dirname(os.path.abspath(__file__))
+for _p in (_ROOT, _SRC, os.path.join(_ROOT, 'data')):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-try:  # when run from the project root, load the default search spaces
-    from configs.search_spaces import SEARCH_SPACES
+try:
+    from model import REGISTRY
+except Exception:  # when imported as src.model
+    from src.model import REGISTRY
+
+try:  # default search spaces (search_spaces.py at project root)
+    from search_spaces import SEARCH_SPACES
 except Exception:  # otherwise pass search_space explicitly
     SEARCH_SPACES = {}
 
@@ -225,3 +235,36 @@ def run_all(name, X_train, X_test, y_train, y_test,
                       'roc_auc': metrics['roc_auc'],
                       'accuracy': metrics['accuracy']}
     return results
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Tune (Hyperopt TPE) + refit a model over 30 replications and save "
+                    "best hyperparameters (JSON) and fitted models (pkl).")
+    parser.add_argument('--model', required=True, choices=list(REGISTRY),
+                        help="LR | RF | XGB | Catboost | MLP")
+    parser.add_argument('--group', required=True, choices=['all', 'hr', 'nonhr'])
+    parser.add_argument('--out-dir', default=None,
+                        help="best-hyperparameter JSON folder "
+                             "(default results/{group}/hyperparameters/{model})")
+    parser.add_argument('--model-dir', default=None,
+                        help="fitted-model pkl folder "
+                             "(default results/{group}/model_pkl/{model})")
+    parser.add_argument('--max-evals', type=int, default=30)
+    parser.add_argument('--n', type=int, default=30, help="number of replications/splits")
+    args = parser.parse_args()
+
+    from Dataset import load_dataset  # data/ is on sys.path (see top of file)
+    X_train, X_test, y_train, y_test = load_dataset(args.group, n=args.n)
+
+    out_dir = args.out_dir or f'results/{args.group}/hyperparameters/{args.model}'
+    model_dir = args.model_dir or f'results/{args.group}/model_pkl/{args.model}'
+
+    run_all(args.model, X_train, X_test, y_train, y_test,
+            out_dir=out_dir, model_dir=model_dir,
+            max_evals=args.max_evals, n=args.n)
+    print(f'done: hyperparameters -> {out_dir}, models -> {model_dir}')
+
+
+if __name__ == '__main__':
+    main()
