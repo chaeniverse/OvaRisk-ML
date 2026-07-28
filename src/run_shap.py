@@ -60,7 +60,7 @@ args = parser.parse_args()
 
 cfg = MODELS[args.model]
 BG_K = 1000
-save_dir = f'Data_Manuscript/Revision/shap/{args.hr}/{args.model}'
+save_dir = f'results/{args.hr}/shap/{args.model}'
 os.makedirs(save_dir, exist_ok=True)
 
 for i in range(1, 30 + 1):
