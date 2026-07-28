@@ -7,66 +7,88 @@ This repository accompanies the study *"Artificial intelligence-based prediction
 - **Interactive web app:** https://pipetapp.com/project/ovarian_risk
 - **Status:** Under review
 
+> **Reproducibility.** The clinical data cannot be shared publicly (sensitive human-subject data; see [Data availability](#data-availability)). This repository instead provides the full analytical pipeline and a version-pinned environment so that the reported results are transparent and independently verifiable.
+
 ## Overview
 
 Ovarian cancer carries high mortality, and conventional risk assessment relies mainly on genetic factors and scoring models that poorly capture interactions among risk factors. OvaRisk-ML addresses this by combining clinical and genetic data in a machine-learning model that provides individualized risk stratification with real-world clinical applicability.
 
 - **Data source:** Catholic Data Warehouse (CDW) electronic medical records (EMR) from seven hospitals of The Catholic University of Korea, 2011–2021.
-- **Cohort:** 9,486 individuals — 6,974 patients diagnosed with ovarian, breast, or pancreatic cancer and 2,512 non-cancer controls.
+- **Cohort:** 9,486 individuals
 - **Task:** Binary classification of ovarian cancer, modeled separately for a high-risk and a non-high-risk group.
 - **Best model:** CatBoost — accuracy 80.8%, AUROC 82.8% (mean over 30 iterations of 10-fold stratified cross-validation).
-- **External comparison:** Strong concordance with CanRisk v2.0 for lifetime risk (overall r = 0.82, 95% CI 0.79–0.85, p < 0.001), including in the absence of BRCA testing data.
 
-## Methods summary
-
-- **Algorithms compared:** Logistic Regression (LR), Random Forest (RF), Gradient Boosting Machine (GBM), and Categorical Boosting (CatBoost); a Multilayer Perceptron (MLP) was evaluated for comparison. CatBoost was selected for all downstream analyses.
-- **Risk groups:** *High-risk* = non-cancer individuals with a family history of ovarian/breast/pancreatic cancer, breast cancer before age 40, or pancreatic cancer; *non-high-risk* = all others. Each group is further stratified by whether BRCA1/2 testing was performed.
-- **Feature selection:** Clinical/literature-driven selection, multicollinearity removal (VIF > 10), and Recursive Feature Elimination (RFE, 5-fold CV) with clinician review.
-- **Validation:** 3:1 stratified train/test split with 10-fold stratified cross-validation on the training set; the full pipeline (split, tuning, evaluation) was replicated 30 times for stability.
-- **Hyperparameter tuning:** Bayesian optimization.
-- **Class-imbalance calibration:** Bayesian probability calibration adjusting predicted probabilities toward real-world ovarian cancer prevalence.
-- **Interpretability:** SHAP (Shapley Additive Explanations), computed per subgroup.
-- **External benchmark:** Lifetime risk from age 30 compared against CanRisk v2.0 (BOADICEA) via API, with Pearson correlation and Bland–Altman agreement.
-
-### Key predictors (SHAP)
-
-- **High-risk model:** family history of cancer (ovary/breast/pancreatic), age, menopausal status, BRCA1/2 status, and BMI.
-- **Non-high-risk model:** menopausal status, age, pregnancy, personal cancer history, family history of cancer, diabetes mellitus, and BRCA1/2 status.
 
 ## Repository structure
 
-| File | Description |
-| --- | --- |
-| `Dataset.ipynb` | Cohort construction and preprocessing from EMR data (inclusion/exclusion, variable extraction, dataset assembly). |
-| `recursive feature selection.ipynb` | Recursive Feature Elimination (RFE) for variable selection. |
-| `main.ipynb` | Main modeling pipeline — trains and compares LR, RF, XGBoost/GBM, and CatBoost; performance metrics and statistical comparison (paired t-test). |
-| `subgroup analysis.ipynb` | High-risk and non-high-risk subgroup modeling, SHAP interpretability, and per-group performance. |
-| `lifetime risk cumulative incidence plot.ipynb` | Lifetime risk estimation, CanRisk external comparison, and cumulative incidence plots. |
-| `README.md` | This file. |
+```
+OvaRisk-ML
+ ├── data                 # data loaders
+ │    ├── Dataset.py       # bulk-load the 30 train/test splits (all / hr / nonhr)
+ │    └── data_prep.py     # per-replication loader (BRCACC recoding + AGE standardization)
+ ├── src                  # modeling source
+ │    ├── model.py         # per-model estimator definitions (registry)
+ │    ├── train.py         # tuning (Hyperopt TPE) → refit → save models
+ │    └── run_shap.py      # per-replication SHAP export
+ ├── scripts              # evaluation, CanRisk validation, figures
+ │    ├── evaluate_models.py        # load trained models → metrics + ROC
+ │    ├── figure4_ci_plot.py        # cumulative-incidence plot + CanRisk band
+ │    ├── s9_pedigree.py            # CanRisk pedigree builder (S9 Table)
+ │    ├── s8_canrisk_validation.py  # CanRisk agreement stats (S8 Table)
+ │    └── canrisk_api.R             # CanRisk (BOADICEA) API caller
+ ├── search_spaces.py     # Hyperopt search space per model
+ ├── notebooks            # feature selection, sensitivity, SHAP notebooks
+ ├── results              # generated metrics and figures
+ └── ...                  # requirements.txt, pyproject.toml, Dockerfile
+```
 
-## Requirements
+## Environment setup
 
-The notebooks were developed in Python 3 (Jupyter). Core dependencies:
+**Option A — pip (Python 3.8.5, pinned / reproducible)**
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-- `catboost`, `xgboost`, `scikit-learn`, `imbalanced-learn` (imblearn)
-- `hyperopt`, `scikit-optimize` (skopt)
-- `shap`
-- `numpy`, `pandas`, `scipy`
-- `matplotlib`, `seaborn`, `tqdm`
+**Option B — Docker**
+```bash
+docker build -t ovarisk-ml .
+docker run -it --rm -p 8888:8888 -v "$PWD":/work ovarisk-ml
+```
 
-Install with:
+## Modeling
+
+Train a model — tuning (Hyperopt TPE, `max_evals = 30`) over 10-fold stratified CV,
+refitting, and repeating over 30 replications:
 
 ```bash
-pip install catboost xgboost scikit-learn imbalanced-learn hyperopt scikit-optimize shap numpy pandas scipy matplotlib seaborn tqdm
+python src/train.py --model LR --group hr
 ```
+
+Load the trained models and produce the model results (metrics + ROC):
+
+```bash
+python scripts/evaluate_models.py --model LR --save_dir "<output_dir>"
+```
+
+`--model` is one of `LR`, `RF`, `XGB`, `Catboost`, `MLP`; `--group` is `all`, `hr`, or `nonhr`.
+
+## Model & hyperparameter summary
+
+- **Algorithms:** logistic regression, random forest, gradient boosting (XGBoost), CatBoost (primary), + MLP (comparison).
+- **CatBoost search space:** `max_depth` 1–7 · `learning_rate` 0.01–0.10 · `min_child_samples` 10–40 · `subsample` 0.5–1.0 · `colsample_bylevel` 0.4–1.0 · `scale_pos_weight` 2–6; fixed `iterations = 100`. Full per-model spaces are in [`search_spaces.py`](search_spaces.py).
+- **Random seed:** a fixed seed of 42 is used where a random state is required — data splitting, cross-validation, and every estimator (`random_state` / `random_seed` / `seed = 42`).
+- **Cross-validation seed:** `StratifiedKFold(n_splits=10, shuffle=True, random_state=42)`.
+- **Compute:** CPU (`task_type = CPU`).
+
+## Key library versions
+
+Python 3.8.5 · catboost 1.2.7 · xgboost 2.1.1 · scikit-learn 1.3.2 · shap 0.44.1 · hyperopt 0.2.7 · imbalanced-learn 0.12.4 · numpy 1.24.4 · pandas 2.0.3 · scipy 1.10.1. Full pinned versions are in [`requirements.txt`](requirements.txt).
 
 ## Data availability
 
 The clinical data cannot be shared publicly because they contain sensitive information about human subjects. Data may be available to researchers who meet the criteria for access to confidential data, subject to institutional approval. Requests should be directed to the corresponding author.
 
-## Ethics
-
-The study was approved by the Institutional Review Board of Seoul St. Mary's Hospital (approval numbers KC22WISI0596, KC21TISI1016, KC17TESI0690). The requirement for informed consent was waived given the retrospective design, and all data were de-identified. The study was conducted in accordance with the Declaration of Helsinki.
 
 ## Citation
 
