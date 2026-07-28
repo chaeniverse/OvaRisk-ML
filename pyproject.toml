@@ -1,0 +1,40 @@
+[project]
+name = "ovarisk-ml"
+version = "0.1.0"
+description = "Machine-learning ovarian cancer risk prediction with subgroup (hr/nonhr) modeling and CanRisk validation"
+readme = "README.md"
+requires-python = ">=3.8,<3.9"
+dependencies = [
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "scikit-optimize",
+    "hyperopt",
+    "xgboost",
+    "catboost",
+    "shap",
+    "imbalanced-learn",
+    "feature-engine",
+    "statsmodels",
+    "matplotlib",
+    "seaborn",
+    "openpyxl",
+    "tqdm",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel",
+    "pytest",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+# CuPy (cupy==12.3.0) is intentionally not pinned here because it ships
+# CUDA-version-specific wheels depending on each developer's GPU/driver.
+# Install it separately after `uv sync` with the wheel matching your CUDA
+# toolkit, e.g. `uv pip install cupy-cuda12x`. The pure-Python pipeline runs
+# without it; CuPy only accelerates GPU-enabled steps.

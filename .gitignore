@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# CatBoost
+catboost_info/
+
+# Logs / temp
+nohup.out
+*.log
+
+# Generated pipeline outputs (regenerate via train.py / evaluate_models.py / run_shap.py)
+results/
+
+# Analysis data — not distributed (see Data availability in README)
+Data_Manuscript/
