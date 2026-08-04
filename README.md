@@ -19,6 +19,23 @@ Ovarian cancer carries high mortality, and conventional risk assessment relies m
 - **Best model:** CatBoost — accuracy 80.8%, AUROC 82.8% (mean over 30 iterations of 10-fold stratified cross-validation).
 
 
+## Web application
+
+An interactive version of OvaRisk-ML is hosted at **https://pipetapp.com/project/ovarian_risk** (built with Python Shiny). No installation is required — it runs in any modern web browser.
+
+**How to use**
+
+1. Open the app and select the applicable module — **High-risk** or **Non-high-risk** — according to the patient's risk category.
+2. Enter the patient-specific inputs shown on the form: age, BRCA1/2 mutation status, personal cancer history, family history of cancer, and the remaining clinical risk factors.
+3. Submit to generate the results. The app returns:
+   - the adjusted (prevalence-calibrated) probability of ovarian cancer,
+   - the predicted risk-group classification,
+   - the estimated lifetime risk, and
+   - a cumulative-incidence plot of lifetime risk across age.
+
+The tool is intended to support, not replace, clinical judgment and is freely available for non-commercial research and educational use.
+
+
 ## Repository structure
 
 ```
