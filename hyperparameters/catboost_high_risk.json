@@ -1,0 +1,16 @@
+{
+  "model": "CatBoost",
+  "cohort": "High-risk",
+  "source": "replication 1 (fit_catboost_1), model used in the web application",
+  "hyperparameters": {
+    "iterations": 100,
+    "max_depth": 6,
+    "learning_rate": 0.1,
+    "min_child_samples": 10,
+    "subsample": 1.0,
+    "colsample_bylevel": 0.8,
+    "scale_pos_weight": 2,
+    "random_seed": 42,
+    "task_type": "CPU"
+  }
+}
